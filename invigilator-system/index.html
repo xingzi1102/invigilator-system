@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>智能监考时钟系统 - 云端版</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <style>
+        /* ========== 全局样式（保持原样，仅调整右侧按钮区域） ========== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        html {
+            font-size: calc(100vw / 192);
+        }
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            padding: 2.5rem;
+            overflow: hidden;
+            background-image: url("图片/背景.png");
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            color: #2d3748;
+            position: relative;
+        }
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.12);
+            pointer-events: none;
+            z-index: 0;
+        }
+        .logo-top {
+            position: fixed;
+            top: 2.6rem;
+            left: 1.2rem;
+            width: 45rem;
+            height: auto;
+            z-index: 20;
+            opacity: 0.9;
+        }
+        .exam-dashboard {
+            display: flex;
+            gap: 2rem;
+            width: 100%;
+            height: 100%;
+            background: rgba(245, 245, 240, 0.5);
+            backdrop-filter: blur(8px);
+            border-radius: 2.4rem;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05),
+                        0 20px 40px -10px rgba(0, 0, 0, 0.15);
+            padding: 3rem 2rem;
+            overflow: hidden;
+        }
+        .clock-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            text-align: center;
+            padding: 0 1rem;
+        }
+        #examNameLeft {
+            width: 90%;
+            font-size: 4.5rem;
+            padding: 0.6rem 1rem;
+            border: 1px solid rgba(203, 213, 224, 0.8);
+            border-radius: 0.8rem;
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(2px);
+            color: #2d3748;
+            text-align: center;
+            outline: none;
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+        .time {
+            font-family: 'Inter', 'SF Mono', 'JetBrains Mono', monospace;
+            font-weight: 500;
+            font-size: 24rem;
+            letter-spacing: 0.4rem;
+            font-variant-numeric: tabular-nums;
+            color: #1a202c;
+            line-height: 1.2;
+        }
+        .tip-text {
+            font-size: 5rem;
+            font-weight: bold;
+            margin-top: 5rem;
+            letter-spacing: 0.2rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+        .tip-text .red {
+            color: #e53e3e;
+            font-size: 1.2em;
+        }
+        .exam-over {
+            display: none;
+            font-size: 14rem;
+            font-weight: 400;
+            color: #e53e3e;
+        }
+        .info-area {
+            flex: 1.2;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+            overflow-y: auto;
+            padding-right: 0.5rem;
+        }
+        .file-operations {
+            flex-shrink: 0;
+        }
+        .settings-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 2rem;
+        }
+        .info-area::-webkit-scrollbar {
+            width: 6px;
+        }
+        .info-area::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.05);
+            border-radius: 3px;
+        }
+        .info-area::-webkit-scrollbar-thumb {
+            background: rgba(0,0,0,0.2);
+            border-radius: 3px;
+        }
+        .form-row {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+            font-size: 3.2rem;
+        }
+        .form-row .label {
+            white-space: pre;
+            text-align: left;
+            font-weight: 500;
+            flex-shrink: 0;
+            color: #2d3748;
+        }
+        .form-row .controls {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: nowrap;
+        }
+        select, input:not(.invigilator-input) {
+            font-size: 3.2rem;
+            border: 1px solid #cbd5e0;
+            background: rgba(255, 255, 255, 0.9);
+            color: #2d3748;
+            outline: none;
+            padding: 0.6rem 1rem;
+            border-radius: 0.8rem;
+            text-align: center;
+            transition: all 0.2s ease;
+        }
+        select:disabled, input:disabled:not(.invigilator-input) {
+            background: rgba(255, 255, 255, 0.9);
+            color: #2d3748;
+            opacity: 1;
+            cursor: not-allowed;
+        }
+        select:focus, input:focus:not(.invigilator-input) {
+            border-color: #a0aec0;
+            box-shadow: 0 0 0 3px rgba(160, 174, 192, 0.2);
+        }
+        #roomSelect, #subjectSelect {
+            min-width: 20rem;
+            max-width: 28rem;
+            appearance: none;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="%234a5568" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>');
+            background-repeat: no-repeat;
+            background-position: right 0.8rem center;
+            background-size: 1.6rem;
+            padding-right: 2.5rem;
+        }
+        .time-input { width: 18rem; }
+        .inline-input { width: 14rem; }
+        .invigilator-group {
+            display: flex;
+            gap: 1.5rem;
+            flex: 1;
+            max-width: 60rem;
+        }
+        .invigilator-input {
+            font-size: 3.2rem;
+            border: none;
+            border-bottom: 0.25rem solid #cbd5e0;
+            background: transparent;
+            padding: 0.4rem 0;
+            text-align: center;
+            flex: 1;
+            min-width: 12rem;
+            transition: border-color 0.2s;
+            color: #2d3748;
+        }
+        .invigilator-input:focus {
+            outline: none;
+            border-bottom-color: #a0aec0;
+        }
+        .invigilator-input:disabled {
+            color: #2d3748;
+            border-bottom-color: #cbd5e0;
+            opacity: 1;
+        }
+        .fullscreen-btn-wrap {
+            display: flex;
+            justify-content: center;
+            margin: 1rem 0;
+        }
+        .fullscreen-toggle-btn {
+            font-size: 3.6rem;
+            color: #fff;
+            background: linear-gradient(135deg, #38a169, #2f855a);
+            border: none;
+            border-radius: 0.8rem;
+            padding: 1rem 3rem;
+            cursor: pointer;
+            width: 100%;
+            max-width: 30rem;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .fullscreen-toggle-btn:hover {
+            transform: scale(1.02);
+            box-shadow: 0 8px 20px rgba(56, 161, 105, 0.3);
+        }
+        .file-operations-row {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            padding-bottom: 0.5rem;
+        }
+        .file-label { 
+            font-size: 2.8rem;
+            white-space: nowrap; 
+        }
+        .custom-file-wrapper {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid #cbd5e0;
+            border-radius: 0.8rem;
+            padding: 0.2rem 0.2rem 0.2rem 0.8rem;
+            flex-shrink: 0;
+        }
+        .custom-file-wrapper input[type="file"] {
+            position: absolute;
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .file-custom-btn {
+            font-size: 2.2rem;
+            background: #5a67d8;
+            color: white;
+            padding: 0.4rem 0.8rem;
+            border-radius: 0.6rem;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .file-custom-name {
+            font-size: 2.2rem;
+            color: #2d3748;
+            min-width: 18rem;       /* 足够显示“未选择任何文件” */
+            white-space: nowrap;
+            overflow: visible;      /* 不截断 */
+            padding: 0 0.3rem;
+            flex-shrink: 0;
+        }
+        .upload-btn, .clear-cache-btn {
+            font-size: 2.2rem;
+            padding: 0.4rem 1rem;
+            color: #fff;
+            border: none;
+            border-radius: 0.6rem;
+            cursor: pointer;
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+        .upload-btn { background: #5a67d8; }
+        .clear-cache-btn { background: #e53e3e; }
+        .status-badge {
+            font-size: 2.2rem;
+            color: #2b6cb0;
+            margin-top: 0.5rem;
+        }
+        .subjects-list {
+            margin-top: 1rem;
+            border-top: 0.2rem solid #e2e8f0;
+            padding-top: 1rem;
+        }
+        .subjects-list-title {
+            font-size: 2.6rem;
+            font-weight: 500;
+            margin-bottom: 0.6rem;
+        }
+        .subjects-horizontal {
+            display: flex;
+            gap: 1.2rem;
+            overflow-x: auto;
+            flex-wrap: nowrap;
+            padding-bottom: 0.5rem;
+        }
+        .subject-date-group {
+            flex: 1 1 0;
+            background: rgba(249, 250, 251, 0.7);
+            border-radius: 0.8rem;
+            padding: 0.8rem;
+            min-width: 0;
+        }
+        .group-date-header {
+            font-size: 2.2rem;
+            font-weight: 600;
+            color: #2c5282;
+            background: rgba(237, 242, 247, 0.8);
+            padding: 0.2rem 0.6rem;
+            border-radius: 0.6rem;
+            margin-bottom: 0.6rem;
+            text-align: center;
+            white-space: nowrap;
+            overflow-x: auto;
+        }
+        .subject-items {
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+        .subject-card {
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 0.5rem;
+            padding: 1.2rem 0.6rem;
+            font-size: 2rem;
+            border-left: 0.3rem solid #cbd5e0;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+        }
+        .subject-card.current {
+            background: #fff5f5;
+            border-left-color: #e53e3e;
+            color: #e53e3e;
+            font-weight: bold;
+        }
+        body.fullscreen-mode .float-btn,
+        body.fullscreen-mode .settings-panel {
+            display: none;
+        }
+        body.fullscreen-mode .info-area {
+            padding-top: 6rem;
+        }
+        body.fullscreen-mode .file-operations {
+            display: none;
+        }
+        body.fullscreen-mode select:disabled,
+        body.fullscreen-mode input:disabled,
+        body.fullscreen-mode .invigilator-input:disabled {
+            color: #2d3748 !important;
+            opacity: 1 !important;
+        }
+        body.fullscreen-mode select:disabled,
+        body.fullscreen-mode input:disabled:not(.invigilator-input) {
+            background: rgba(255, 255, 255, 0.9) !important;
+        }
+        body.fullscreen-mode .invigilator-input:disabled {
+            background: transparent !important;
+            border-bottom-color: #cbd5e0;
+        }
+        @media (max-width: 1400px) {
+            body { padding: 2rem; }
+            .exam-dashboard { gap: 1.5rem; padding: 2rem; }
+            .form-row, select, input, .file-label { font-size: 2.8rem; }
+            .time-input { width: 16rem; }
+            .inline-input { width: 12rem; }
+            .invigilator-group { max-width: 54rem; }
+            .exam-dashboard { border-radius: 2rem; }
+            #examNameLeft { font-size: 4rem; }
+            .file-custom-btn, .upload-btn, .clear-cache-btn, .file-custom-name {
+                font-size: 2rem;
+            }
+            .file-custom-name {
+                min-width: 16rem;
+            }
+        }
+        @media (max-width: 1200px) {
+            body { padding: 1.5rem; }
+            .exam-dashboard { gap: 1.2rem; padding: 1.5rem; }
+            .form-row, select, input, .file-label { font-size: 2.4rem; }
+            .time-input { width: 14rem; }
+            .inline-input { width: 11rem; }
+            .invigilator-group { max-width: 48rem; }
+            .exam-dashboard { border-radius: 1.8rem; }
+            #examNameLeft { font-size: 3.5rem; }
+            .file-custom-btn, .upload-btn, .clear-cache-btn, .file-custom-name {
+                font-size: 1.8rem;
+            }
+            .file-custom-name {
+                min-width: 14rem;
+            }
+        }
+        .float-btn {
+            position: fixed;
+            bottom: 2rem;
+            width: 5.2rem;
+            height: 5.2rem;
+            background: rgba(30, 30, 40, 0.85);
+            backdrop-filter: blur(12px);
+            border-radius: 3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            cursor: pointer;
+            z-index: 1000;
+            color: #ffb347;
+            transition: all 0.25s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+        }
+        .float-btn:hover {
+            transform: scale(1.08);
+            background: rgba(40, 40, 55, 0.9);
+            color: #ffcc77;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+            border-color: rgba(255, 255, 255, 0.4);
+        }
+        #leftStyleBtn { left: 2rem; }
+        #rightDisplayBtn { right: 2rem; }
+        .settings-panel {
+            position: fixed;
+            bottom: 8rem;
+            background: rgba(30,30,40,0.9);
+            backdrop-filter: blur(12px);
+            border-radius: 2rem;
+            padding: 1.5rem;
+            width: 32rem;
+            z-index: 1001;
+            color: #f0f0f0;
+            border: 1px solid rgba(255,255,255,0.2);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+            font-size: 2rem;
+        }
+        .left-panel { left: 2rem; }
+        .right-panel { right: 2rem; }
+        .panel-title {
+            font-size: 2.4rem;
+            font-weight: bold;
+            margin-bottom: 1.2rem;
+            text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.3);
+            padding-bottom: 0.5rem;
+        }
+        .setting-item {
+            margin-bottom: 1.2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: nowrap;
+        }
+        .setting-item label {
+            flex: 1;
+            font-size: 2rem;
+            white-space: nowrap;
+        }
+        input[type="range"] {
+            flex: 2;
+            min-width: 12rem;
+            height: 0.4rem;
+            -webkit-appearance: none;
+            background: #ddd;
+            border-radius: 0.2rem;
+        }
+        input[type="range"]:focus { outline: none; }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 1.6rem;
+            height: 1.6rem;
+            border-radius: 50%;
+            background: #ffb347;
+            cursor: pointer;
+        }
+        .switch-btn {
+            width: 4rem;
+            height: 2rem;
+            background: #555;
+            border-radius: 2rem;
+            display: inline-block;
+            position: relative;
+            cursor: pointer;
+            transition: 0.2s;
+            flex-shrink: 0;
+        }
+        .switch-btn.active { background: #ffb347; }
+        .switch-btn span {
+            position: absolute;
+            width: 1.6rem;
+            height: 1.6rem;
+            background: white;
+            border-radius: 50%;
+            top: 0.2rem;
+            left: 0.2rem;
+            transition: 0.2s;
+        }
+        .switch-btn.active span { left: 2.2rem; }
+        .value-display {
+            min-width: 4rem;
+            text-align: right;
+            font-size: 1.8rem;
+        }
+        hr { margin: 1rem 0; border-color: rgba(255,255,255,0.2); }
+        .close-panel, .reset-default {
+            text-align: center;
+            cursor: pointer;
+            font-size: 2rem;
+            margin-top: 0.5rem;
+            padding: 0.4rem;
+            border-radius: 0.8rem;
+            background: rgba(255,255,255,0.1);
+            transition: 0.1s;
+        }
+        .close-panel:hover, .reset-default:hover { background: rgba(255,255,255,0.2); }
+        .hidden-panel { display: none; }
+    </style>
+</head>
+<body>
+    <img src="图片/校徽.png" class="logo-top" alt="校徽" onerror="this.style.display='none'">
+    <div class="exam-dashboard">
+        <div class="clock-area">
+            <div class="exam-name-left"><input type="text" id="examNameLeft" placeholder="请输入考试名称" autocomplete="off"></div>
+            <div class="time" id="time"></div>
+            <div class="tip-text"><span class="red">静思</span>凝神&nbsp;&nbsp;&nbsp;&nbsp;落笔<span class="red">生辉</span></div>
+            <div class="exam-over" id="exam-over">考试结束</div>
+        </div>
+        <div class="info-area">
+            <div class="file-operations">
+                <div class="file-operations-row">
+                    <span class="file-label">📂 监考表：</span>
+                    <div class="custom-file-wrapper">
+                        <label for="excelUpload" class="file-custom-btn">选择文件</label>
+                        <input type="file" id="excelUpload" accept=".xlsx, .xls, .csv">
+                        <span class="file-custom-name" id="fileCustomName">未选择任何文件</span>
+                    </div>
+                    <button class="upload-btn" id="loadExcelBtn">📥 导入解析</button>
+                    <button class="clear-cache-btn" id="clearCacheBtn">🗑️ 清除缓存</button>
+                    <button class="upload-btn" id="syncCloudBtn">☁️ 从云端同步</button>
+                </div>
+                <div id="excelStatus" class="status-badge">⚡ 未加载监考表，请上传 Excel 或点击同步</div>
+            </div>
+            <div class="settings-content">
+                <div class="form-row" id="rowRoom"><div class="label">🏢 考&emsp;&emsp;场：</div><select id="roomSelect"><option value="">-- 请选择考场 --</option></select></div>
+                <div class="form-row" id="rowSubject"><div class="label">📖 考试科目：</div><select id="subjectSelect"><option value="">-- 请选择科目 --</option></select></div>
+                <div class="form-row" id="rowTime"><div class="label">⏰ 考试时间：</div><div class="controls"><input type="text" class="time-input" id="startTimeInput" value="08:00"><span>至</span><input type="text" class="time-input" id="endTimeInput" value="10:00"></div></div>
+                <div class="form-row" id="rowPaper"><div class="label">📄 试&emsp;卷：</div><div class="controls"><span>共</span><input type="text" class="inline-input" id="paperSheets" value="1"><span>张，</span><input type="text" class="inline-input" id="paperPages" value=""><span>页</span></div></div>
+                <div class="form-row" id="rowCard"><div class="label">📝 答题卡：</div><div class="controls"><span>共</span><input type="text" class="inline-input" id="cardSheets" value="1"><span>张，</span><input type="text" class="inline-input" id="cardPages" value=""><span>页</span></div></div>
+                <div class="form-row" id="rowInvigilator"><div class="label">👩‍🏫 监考员：</div><div class="controls invigilator-group"><input type="text" id="invigilatorA" class="invigilator-input" placeholder="监考员甲"><input type="text" id="invigilatorB" class="invigilator-input" placeholder="监考员乙"></div></div>
+                <div class="fullscreen-btn-wrap"><button class="fullscreen-toggle-btn" id="fullscreenBtn">点击全屏</button></div>
+                <div class="subjects-list" id="subjectsList" style="display: none;"><div class="subjects-list-title">📋 考试科目安排</div><div id="subjectsContainer" class="subjects-horizontal"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 悬浮按钮（保持原样） -->
+    <div id="leftStyleBtn" class="float-btn">⚙️</div>
+    <div id="leftPanel" class="settings-panel left-panel hidden-panel">
+        <div class="panel-title">样式设置</div>
+        <div class="setting-item"><label>考试名称</label><input type="range" id="examNameSize" min="2" max="8" step="0.1" value="4.5"><span id="examNameVal" class="value-display">4.5rem</span></div>
+        <div class="setting-item"><label>时间</label><input type="range" id="timeSize" min="10" max="35" step="1" value="24"><span id="timeVal" class="value-display">24rem</span></div>
+        <div class="setting-item"><label>标语</label><input type="range" id="sloganSize" min="2" max="10" step="0.2" value="5"><span id="sloganVal" class="value-display">5rem</span></div>
+        <hr>
+        <div class="setting-item"><label>显示考试名称</label><div id="toggleExamName" class="switch-btn active"><span></span></div></div>
+        <div class="setting-item"><label>显示时间</label><div id="toggleTime" class="switch-btn active"><span></span></div></div>
+        <div class="setting-item"><label>显示标语</label><div id="toggleSlogan" class="switch-btn active"><span></span></div></div>
+        <div class="reset-default" id="resetLeftDefaults">🔄 恢复默认设置</div>
+        <div class="close-panel" id="closeLeftPanel">✖ 关闭</div>
+    </div>
+
+    <div id="rightDisplayBtn" class="float-btn">🖥️</div>
+    <div id="rightPanel" class="settings-panel right-panel hidden-panel">
+        <div class="panel-title">显示设置</div>
+        <div class="setting-item"><label>考场</label><div id="toggleRoom" class="switch-btn active"><span></span></div></div>
+        <div class="setting-item"><label>考试科目</label><div id="toggleSubject" class="switch-btn active"><span></span></div></div>
+        <div class="setting-item"><label>考试时间</label><div id="toggleTimeRow" class="switch-btn active"><span></span></div></div>
+        <div class="setting-item"><label>试卷</label><div id="togglePaper" class="switch-btn active"><span></span></div></div>
+        <div class="setting-item"><label>答题卡</label><div id="toggleCard" class="switch-btn active"><span></span></div></div>
+        <div class="setting-item"><label>监考员</label><div id="toggleInvigilator" class="switch-btn active"><span></span></div></div>
+        <div class="setting-item"><label>科目安排</label><div id="toggleSubjectsList" class="switch-btn active"><span></span></div></div>
+        <hr>
+        <div class="setting-item"><label>有声/无声</label><div id="toggleMute" class="switch-btn active"><span></span></div></div>
+        <div class="reset-default" id="resetRightDefaults">🔄 恢复默认设置</div>
+        <div class="close-panel" id="closeRightPanel">✖ 关闭</div>
+    </div>
+
+    <script>
+        // ========== 数据地址（相对路径） ==========
+        const DATA_URL = './exam.json';
+
+        // ========== 以下为完整的监考系统逻辑（完全保持原样，未做任何修改） ==========
+        let examStarted = false, examOverFlag = false;
+        let startSoundPlayed = false;
+        let fifteenSoundPlayed = false;
+        let lastDiffState = null;
+        let examInProgress = false;
+        let examSubjects = [], subjectDateMap = {}, subjectTimeMap = {}, invigilatorData = {}, roomList = [], excelLoaded = false;
+        let isMuted = false;
+        let audioUnlocked = false;
+
+        const STORAGE_KEY = 'invigilator_exam_data';
+        const roomSelect = document.getElementById('roomSelect');
+        const subjectSelect = document.getElementById('subjectSelect');
+        const startTimeInput = document.getElementById('startTimeInput');
+        const endTimeInput = document.getElementById('endTimeInput');
+        const invigilatorA = document.getElementById('invigilatorA');
+        const invigilatorB = document.getElementById('invigilatorB');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+        const excelUpload = document.getElementById('excelUpload');
+        const loadExcelBtn = document.getElementById('loadExcelBtn');
+        const clearCacheBtn = document.getElementById('clearCacheBtn');
+        const syncCloudBtn = document.getElementById('syncCloudBtn');
+        const excelStatus = document.getElementById('excelStatus');
+        const subjectsContainer = document.getElementById('subjectsContainer');
+        const subjectsListDiv = document.getElementById('subjectsList');
+        const bodyEl = document.body;
+        const examOverDiv = document.getElementById('exam-over');
+        const timeDiv = document.getElementById('time');
+        const tipDiv = document.querySelector('.tip-text');
+        const fileCustomName = document.getElementById('fileCustomName');
+        const examNameLeft = document.getElementById('examNameLeft');
+        let examNameValue = '';
+
+        function excelSerialToDate(serial) {
+            if (!serial && serial !== 0) return '';
+            if (typeof serial === 'number') {
+                const unix = (serial - 25569) * 86400 * 1000;
+                const d = new Date(unix);
+                if (!isNaN(d.getTime())) return `${d.getMonth()+1}月${d.getDate()}日`;
+            }
+            let s = String(serial).trim();
+            if (s.match(/\d+月\d+日/)) return s;
+            let num = parseFloat(s);
+            if (!isNaN(num)) {
+                const d = new Date((num - 25569) * 86400 * 1000);
+                if (!isNaN(d.getTime())) return `${d.getMonth()+1}月${d.getDate()}日`;
+            }
+            return s;
+        }
+        function timeToMinutes(t) { let p = t.split(':'); if(p.length!==2) return 0; return parseInt(p[0])*60 + parseInt(p[1]); }
+        function formatTimePart(str) { let p = str.split(':'); if(p.length!==2) return str; let h = parseInt(p[0]), m = parseInt(p[1]); if(isNaN(h)||isNaN(m)) return str; return `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}`; }
+        function parseTimeRange(range) { if(!range || typeof range !== 'string') return null; let idx = range.indexOf('-'); if(idx===-1) return null; let start = formatTimePart(range.substring(0,idx).trim()); let end = formatTimePart(range.substring(idx+1).trim()); return { start, end, startMinutes: timeToMinutes(start), endMinutes: timeToMinutes(end) }; }
+        function updateExamName(value) { examNameValue = value || ''; examNameLeft.value = examNameValue; }
+        examNameLeft.addEventListener('input', function() { examNameValue = this.value; if (excelLoaded) saveToLocal(); });
+
+        function parseExcelRows(rows) {
+            if (rows.length < 10) throw new Error("表格行数不足");
+            let examNameFromSheet = '';
+            if (rows[0] && rows[0][0] !== undefined && rows[0][0] !== null) {
+                examNameFromSheet = String(rows[0][0]).trim();
+                if (examNameFromSheet) updateExamName(examNameFromSheet);
+            }
+            let dateRowIdx = -1, timeRowIdx = -1, subjectRowIdx = -1;
+            for (let i = 0; i < Math.min(rows.length, 20); i++) {
+                let r = rows[i];
+                if (!r) continue;
+                let s = r.join('|');
+                if ((s.includes('月') && s.includes('日')) || /[0-9]{5}/.test(s)) dateRowIdx = i;
+                if (s.includes('-') && /[0-9]{1,2}:[0-9]{2}/.test(s)) timeRowIdx = i;
+                if (s.includes('语文') || s.includes('数学') || s.includes('外语') || s.includes('英语') || s.includes('物理')) subjectRowIdx = i;
+            }
+            if (dateRowIdx === -1) dateRowIdx = 2;
+            if (timeRowIdx === -1) timeRowIdx = 3;
+            if (subjectRowIdx === -1) subjectRowIdx = 4;
+            const dateRow = rows[dateRowIdx] || [];
+            const timeRow = rows[timeRowIdx] || [];
+            const subjectRow = rows[subjectRowIdx] || [];
+            let subjects = [], subToDate = {}, subToTime = {}, colToSub = new Map();
+            for (let col = 1; col < subjectRow.length; col++) {
+                let sub = subjectRow[col] ? subjectRow[col].toString().trim() : '';
+                if (sub && !sub.includes('考场') && !sub.includes('日期') && !sub.includes('时间') && !sub.includes('科目')) {
+                    sub = sub.replace(/[\n\r]/g, '');
+                    if (sub && !subjects.includes(sub)) {
+                        subjects.push(sub);
+                        colToSub.set(col, sub);
+                        let dateRaw = dateRow[col];
+                        subToDate[sub] = { raw: dateRaw, display: excelSerialToDate(dateRaw) };
+                        let timeRaw = timeRow[col] ? timeRow[col].toString().trim() : '';
+                        let tr = parseTimeRange(timeRaw);
+                        subToTime[sub] = tr || { start: "08:00", end: "10:00", startMinutes: 480, endMinutes: 600 };
+                    }
+                }
+            }
+            if (subjects.length === 0) throw new Error("未识别到科目");
+            let invMap = {}, rooms = [];
+            let startRow = subjectRowIdx + 1;
+            for (let i = startRow; i < rows.length - 1; i += 2) {
+                const rowA = rows[i] || [];
+                const rowB = rows[i+1] || [];
+                const firstCell = rowA[0] ? rowA[0].toString().trim() : '';
+                if (firstCell.includes('备注')) break;
+                let room = firstCell;
+                if (!room || (!room.includes('考场') && !room.startsWith('第'))) {
+                    if (room === "" && rowA[1] === undefined) continue;
+                    if (room && !isNaN(room)) continue;
+                    if (!room && i+1 < rows.length) continue;
+                    else break;
+                }
+                room = room.replace(/[\(（].*[\)）]/g, '').trim();
+                if (room && !rooms.includes(room)) rooms.push(room);
+                for (let [col, sub] of colToSub.entries()) {
+                    let a = rowA[col] ? rowA[col].toString().trim() : '';
+                    let b = rowB[col] ? rowB[col].toString().trim() : '';
+                    if (a === '' && b === '') continue;
+                    invMap[`${room}_${sub}`] = { invA: a, invB: b };
+                }
+            }
+            if (rooms.length === 0) throw new Error("未解析出考场");
+            examSubjects = subjects;
+            subjectDateMap = subToDate;
+            subjectTimeMap = subToTime;
+            invigilatorData = invMap;
+            roomList = rooms;
+            updateSelectors();
+            renderSubjectsList();
+            excelLoaded = true;
+            excelStatus.innerHTML = `✅ 解析成功 | 科目:${subjects.length} 考场:${rooms.length}`;
+            saveToLocal();
+        }
+
+        function parseExcel(dataBuffer) {
+            const wb = XLSX.read(dataBuffer, { type: 'array', cellDates: false, defval: "" });
+            const sheet = wb.Sheets[wb.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+            parseExcelRows(rows);
+        }
+
+        function parseJSONData(jsonData) {
+            try {
+                if (jsonData.examName) updateExamName(jsonData.examName);
+                if (jsonData.roomList) roomList = jsonData.roomList;
+                if (jsonData.subjects) examSubjects = jsonData.subjects;
+                if (jsonData.subjectTimeMap) subjectTimeMap = jsonData.subjectTimeMap;
+                if (jsonData.invigilatorData) invigilatorData = jsonData.invigilatorData;
+                if (jsonData.subjectDateMap) {
+                    subjectDateMap = jsonData.subjectDateMap;
+                } else {
+                    const today = new Date();
+                    const defaultDate = `${today.getMonth()+1}月${today.getDate()}日`;
+                    examSubjects.forEach(sub => {
+                        if (!subjectDateMap[sub]) subjectDateMap[sub] = { display: defaultDate, raw: today.getTime() };
+                    });
+                }
+                updateSelectors();
+                renderSubjectsList();
+                excelLoaded = true;
+                excelStatus.innerHTML = `✅ 云端同步成功 | 科目:${examSubjects.length} 考场:${roomList.length}`;
+                saveToLocal();
+            } catch (err) {
+                throw new Error("JSON数据解析失败: " + err.message);
+            }
+        }
+
+        async function syncFromCloud() {
+            try {
+                excelStatus.innerHTML = "⏳ 正在同步云端数据...";
+                const resp = await fetch(DATA_URL);
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
+                const jsonData = await resp.json();
+                parseJSONData(jsonData);
+                if (roomList.length) roomSelect.selectedIndex = 0;
+                if (examSubjects.length) subjectSelect.selectedIndex = 0;
+                if (roomSelect.value && subjectSelect.value) autoFill();
+                alert('同步成功！');
+            } catch (err) {
+                console.error('同步失败:', err);
+                excelStatus.innerHTML = `❌ 同步失败: ${err.message}`;
+                alert('同步失败：' + err.message);
+            }
+        }
+
+        function saveToLocal() { if(!excelLoaded) return; localStorage.setItem(STORAGE_KEY, JSON.stringify({ examSubjects, subjectDateMap, subjectTimeMap, invigilatorData, roomList, version:'7.1', examName: examNameValue })); }
+        function loadFromLocal() { let raw = localStorage.getItem(STORAGE_KEY); if(!raw) return false; try { let data = JSON.parse(raw); if(data.examSubjects && data.subjectTimeMap && data.invigilatorData && data.roomList) { examSubjects = data.examSubjects; subjectDateMap = data.subjectDateMap || {}; subjectTimeMap = data.subjectTimeMap; invigilatorData = data.invigilatorData; roomList = data.roomList; if (data.examName !== undefined) updateExamName(data.examName); updateSelectors(); renderSubjectsList(); excelLoaded = true; excelStatus.innerHTML = `📀 缓存加载 | 科目:${examSubjects.length} 考场:${roomList.length}`; return true; } } catch(e) {} return false; }
+        function clearCache() { localStorage.removeItem(STORAGE_KEY); excelLoaded = false; examSubjects = []; subjectDateMap = {}; subjectTimeMap = {}; invigilatorData = {}; roomList = []; roomSelect.innerHTML = '<option value="">-- 请选择考场 --</option>'; subjectSelect.innerHTML = '<option value="">-- 请选择科目 --</option>'; excelStatus.innerHTML = "🗑️ 缓存已清除，请重新上传"; invigilatorA.value = ''; invigilatorB.value = ''; subjectsListDiv.style.display = 'none'; subjectsContainer.innerHTML = ''; fileCustomName.textContent = '未选择任何文件'; excelUpload.value = ''; updateExamName(''); }
+        function updateSelectors() { roomSelect.innerHTML = '<option value="">-- 请选择考场 --</option>'; roomList.forEach(r => { let o = document.createElement('option'); o.value = r; o.textContent = r; roomSelect.appendChild(o); }); subjectSelect.innerHTML = '<option value="">-- 请选择科目 --</option>'; examSubjects.forEach(s => { let o = document.createElement('option'); o.value = s; o.textContent = s; subjectSelect.appendChild(o); }); subjectsListDiv.style.display = examSubjects.length ? 'block' : 'none'; }
+        function renderSubjectsList() { let items = examSubjects.map(sub => { let d = subjectDateMap[sub] || { display: '' }; let t = subjectTimeMap[sub]; return { name: sub, dateDisplay: d.display || '日期待定', timeStr: t ? `${t.start}-${t.end}` : '时间待定', startMinutes: t ? t.startMinutes : 0, dateRaw: d.raw || '' }; }); items.sort((a,b) => { let da = a.dateRaw, db = b.dateRaw; if(typeof da === 'number' && typeof db === 'number') { if(da !== db) return da - db; } else { if(a.dateDisplay !== b.dateDisplay) return a.dateDisplay.localeCompare(b.dateDisplay); } return a.startMinutes - b.startMinutes; }); let groups = new Map(); for(let it of items) { if(!groups.has(it.dateDisplay)) groups.set(it.dateDisplay, []); groups.get(it.dateDisplay).push(it); } let html = ''; for(let [date, subs] of groups.entries()) { html += `<div class="subject-date-group"><div class="group-date-header">📅 ${date}</div><div class="subject-items">`; for(let s of subs) { html += `<div class="subject-card" data-subject="${s.name}"><span class="subject-name">${s.name}</span><span class="subject-time">${s.timeStr}</span></div>`; } html += `</div></div>`; } subjectsContainer.innerHTML = html; highlightCurrentSubject(); }
+        function highlightCurrentSubject() { let cur = subjectSelect.value; document.querySelectorAll('.subject-card').forEach(card => { if(card.getAttribute('data-subject') === cur) card.classList.add('current'); else card.classList.remove('current'); }); }
+        function autoFill() { if(!excelLoaded) return; let room = roomSelect.value; let sub = subjectSelect.value; if(!room || !sub) return; let time = subjectTimeMap[sub]; if(time) { startTimeInput.value = time.start; endTimeInput.value = time.end; } let key = `${room}_${sub}`; let inv = invigilatorData[key]; if(inv) { invigilatorA.value = inv.invA || ''; invigilatorB.value = inv.invB || ''; } else { invigilatorA.value = ''; invigilatorB.value = ''; } highlightCurrentSubject(); }
+        function bindEvents() { roomSelect.addEventListener('change', () => { if(excelLoaded && subjectSelect.value) autoFill(); }); subjectSelect.addEventListener('change', () => { if(excelLoaded && roomSelect.value) autoFill(); highlightCurrentSubject(); }); }
+        function loadExcel(file) { let reader = new FileReader(); reader.onload = e => { try{ parseExcel(new Uint8Array(e.target.result)); if(roomList.length) roomSelect.selectedIndex = 0; if(examSubjects.length) subjectSelect.selectedIndex = 0; if(roomSelect.value && subjectSelect.value) autoFill(); }catch(err){ excelStatus.innerHTML=`❌ 解析失败: ${err.message}`; excelLoaded=false; } }; reader.onerror = () => { excelStatus.innerHTML = "❌ 文件读取失败"; }; reader.readAsArrayBuffer(file); }
+
+        function unlockAudio() {
+            if (audioUnlocked) return;
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+                const ctx = new AudioCtx();
+                if (ctx.state === 'suspended') {
+                    ctx.resume().then(() => { audioUnlocked = true; console.log('音频已解锁'); }).catch(e => console.warn(e));
+                } else { audioUnlocked = true; }
+            } else {
+                const silent = new Audio('data:audio/wav;base64,U3RlYWx0aCBpcyBhIGZha2Ugc291bmRzLg==');
+                silent.volume = 0;
+                silent.play().then(() => { audioUnlocked = true; }).catch(e => console.warn);
+            }
+        }
+        function playSound(filename) {
+            if (!filename || isMuted) return;
+            const tryPlay = () => { const audio = new Audio(filename); audio.play().catch(e => console.log(`播放失败: ${filename}`, e)); };
+            if (audioUnlocked) { tryPlay(); } else { let waited = 0; const interval = setInterval(() => { if (audioUnlocked || waited >= 2000) { clearInterval(interval); tryPlay(); } waited += 50; }, 50); }
+        }
+
+        function validateBeforeFullscreen() {
+            if (!excelLoaded) { alert("请先导入监考表或点击云端同步"); return false; }
+            const roomRow = document.getElementById('rowRoom');
+            if (roomRow && roomRow.style.display !== 'none') { if (!roomSelect.value) { alert("请选择考场！"); return false; } }
+            const subjectRow = document.getElementById('rowSubject');
+            if (subjectRow && subjectRow.style.display !== 'none') { if (!subjectSelect.value) { alert("请选择考试科目！"); return false; } }
+            const startMatch = startTimeInput.value.trim().match(/^(\d{1,2}):(\d{2})$/);
+            if (!startMatch) { alert("开始时间格式错误"); return false; }
+            const endMatch = endTimeInput.value.trim().match(/^(\d{1,2}):(\d{2})$/);
+            if (!endMatch) { alert("结束时间格式错误"); return false; }
+            let startH = parseInt(startMatch[1]), startM = parseInt(startMatch[2]);
+            let endH = parseInt(endMatch[1]), endM = parseInt(endMatch[2]);
+            if (startH<0||startH>23||startM<0||startM>59 || endH<0||endH>23||endM<0||endM>59) { alert("时间数值无效"); return false; }
+            if (endH*60+endM <= startH*60+startM) { alert("结束时间必须晚于开始时间"); return false; }
+            const paperRow = document.getElementById('rowPaper');
+            if (paperRow && paperRow.style.display !== 'none') {
+                const paperSheets = document.getElementById('paperSheets').value.trim();
+                if (!paperSheets || isNaN(paperSheets) || parseInt(paperSheets) <= 0) { alert("试卷张数必须为正整数"); return false; }
+                const paperPages = document.getElementById('paperPages').value.trim();
+                if (!paperPages || isNaN(paperPages) || parseInt(paperPages) <= 0) { alert("试卷页数必须为正整数"); return false; }
+            }
+            const cardRow = document.getElementById('rowCard');
+            if (cardRow && cardRow.style.display !== 'none') {
+                const cardSheets = document.getElementById('cardSheets').value.trim();
+                if (!cardSheets || isNaN(cardSheets) || parseInt(cardSheets) <= 0) { alert("答题卡张数必须为正整数"); return false; }
+                const cardPages = document.getElementById('cardPages').value.trim();
+                if (!cardPages || isNaN(cardPages) || parseInt(cardPages) <= 0) { alert("答题卡页数必须为正整数"); return false; }
+            }
+            const invigilatorRow = document.getElementById('rowInvigilator');
+            if (invigilatorRow && invigilatorRow.style.display !== 'none') {
+                if (!invigilatorA.value.trim()) { alert("请填写监考员甲姓名"); return false; }
+                if (!invigilatorB.value.trim()) { alert("请填写监考员乙姓名"); return false; }
+            }
+            return true;
+        }
+        function lockInputs(lock) { let inputs = [roomSelect, subjectSelect, startTimeInput, endTimeInput, document.getElementById('paperSheets'), document.getElementById('paperPages'), document.getElementById('cardSheets'), document.getElementById('cardPages'), invigilatorA, invigilatorB, examNameLeft]; inputs.forEach(el => { if(el) el.disabled = lock; }); }
+        function resetAfterFullscreenExit() { examOverDiv.style.display = 'none'; timeDiv.style.display = ''; tipDiv.style.display = ''; lockInputs(false); document.querySelectorAll('.file-operations input, .file-operations button').forEach(btn => btn.disabled = false); examStarted = false; examOverFlag = false; startSoundPlayed = false; fifteenSoundPlayed = false; lastDiffState = null; examInProgress = false; document.getElementById('time').style.color = ''; fullscreenBtn.textContent = '点击全屏'; excelStatus.innerHTML = "✏️ 已退出全屏，可修改信息后重新开始考试。"; }
+        function enterFull() { (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen || document.documentElement.msRequestFullscreen)?.call(document.documentElement); }
+        function exitFull() { (document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen)?.call(document); }
+        function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement); }
+        function startExam() { if(examStarted) return; examStarted = true; lockInputs(true); document.querySelectorAll('.file-operations input, .file-operations button').forEach(btn => btn.disabled = true); excelStatus.innerHTML = "🔔 考试进行中，退出全屏将结束考试。"; startSoundPlayed = false; fifteenSoundPlayed = false; lastDiffState = null; const now = new Date(); const start = parseCustomStart(); const end = parseCustomEnd(); if (start && end && now >= start && now < end) { examInProgress = true; } }
+        function parseCustomStart() { let m = startTimeInput.value.trim().match(/^(\d{1,2}):(\d{2})$/); if(!m) return null; let d = new Date(); d.setHours(parseInt(m[1]), parseInt(m[2]), 0, 0); return d; }
+        function parseCustomEnd() { let m = endTimeInput.value.trim().match(/^(\d{1,2}):(\d{2})$/); if(!m) return null; let d = new Date(); d.setHours(parseInt(m[1]), parseInt(m[2]), 0, 0); return d; }
+        function showExamEnd() { if(examOverFlag) return; examOverFlag = true; if (examInProgress) { playSound("音频/结束.mp3"); } timeDiv.style.display = 'none'; tipDiv.style.display = 'none'; examOverDiv.style.display = 'block'; }
+        function updateClock() { let now = new Date(); let str = new Intl.DateTimeFormat('zh-CN', { timeZone:'Asia/Shanghai', hour:'2-digit', minute:'2-digit', hour12:false }).format(now); document.getElementById('time').innerHTML = str; }
+        function monitorTimeAndSounds() { if (!examStarted || examOverFlag) return; const now = new Date(); const start = parseCustomStart(); const end = parseCustomEnd(); if (!startSoundPlayed && start && now >= start && (now - start) < 2000) { playSound("音频/开始.mp3"); startSoundPlayed = true; examInProgress = true; } if (end) { const diff = end - now; const fifteenMinMs = 15 * 60 * 1000; const currentWithinFifteen = (diff > 0 && diff <= fifteenMinMs); if (!fifteenSoundPlayed && currentWithinFifteen && lastDiffState === false) { playSound("音频/结束前15分钟.mp3"); fifteenSoundPlayed = true; } if (diff > fifteenMinMs) lastDiffState = false; else if (diff > 0 && diff <= fifteenMinMs) lastDiffState = true; else lastDiffState = null; document.getElementById('time').style.color = (diff <= fifteenMinMs && diff > 0) ? '#e53e3e' : ''; if (diff <= 0 && !examOverFlag) showExamEnd(); } }
+        function onFullToggle() { unlockAudio(); if(isFull()) exitFull(); else if(validateBeforeFullscreen()) enterFull(); }
+        function onFullChange() { if(isFull()) { bodyEl.classList.add('fullscreen-mode'); fullscreenBtn.textContent = '退出全屏'; startExam(); } else { bodyEl.classList.remove('fullscreen-mode'); fullscreenBtn.textContent = '点击全屏'; resetAfterFullscreenExit(); } }
+        document.addEventListener('fullscreenchange', onFullChange);
+        document.addEventListener('webkitfullscreenchange', onFullChange);
+
+        // UI 设置逻辑
+        const leftBtn = document.getElementById('leftStyleBtn');
+        const leftPanel = document.getElementById('leftPanel');
+        const closeLeft = document.getElementById('closeLeftPanel');
+        const rightBtn = document.getElementById('rightDisplayBtn');
+        const rightPanel = document.getElementById('rightPanel');
+        const closeRight = document.getElementById('closeRightPanel');
+        leftBtn.addEventListener('click', (e) => { e.stopPropagation(); leftPanel.classList.toggle('hidden-panel'); });
+        rightBtn.addEventListener('click', (e) => { e.stopPropagation(); rightPanel.classList.toggle('hidden-panel'); });
+        closeLeft.addEventListener('click', () => leftPanel.classList.add('hidden-panel'));
+        closeRight.addEventListener('click', () => rightPanel.classList.add('hidden-panel'));
+        document.addEventListener('click', (e) => {
+            if (!leftPanel.contains(e.target) && e.target !== leftBtn) leftPanel.classList.add('hidden-panel');
+            if (!rightPanel.contains(e.target) && e.target !== rightBtn) rightPanel.classList.add('hidden-panel');
+        });
+
+        const examNameSlider = document.getElementById('examNameSize');
+        const timeSlider = document.getElementById('timeSize');
+        const sloganSlider = document.getElementById('sloganSize');
+        const examNameVal = document.getElementById('examNameVal');
+        const timeVal = document.getElementById('timeVal');
+        const sloganVal = document.getElementById('sloganVal');
+        const toggleExamName = document.getElementById('toggleExamName');
+        const toggleTime = document.getElementById('toggleTime');
+        const toggleSlogan = document.getElementById('toggleSlogan');
+        const examNameContainer = document.querySelector('.exam-name-left');
+        function setExamNameFont(val) { examNameLeft.style.fontSize = val + 'rem'; examNameVal.innerText = val + 'rem'; }
+        function setTimeFont(val) { timeDiv.style.fontSize = val + 'rem'; timeVal.innerText = val + 'rem'; }
+        function setSloganFont(val) { tipDiv.style.fontSize = val + 'rem'; sloganVal.innerText = val + 'rem'; }
+        function updateToggleUI(toggle, state) { if(state) toggle.classList.add('active'); else toggle.classList.remove('active'); }
+        examNameSlider.addEventListener('input', (e) => { setExamNameFont(parseFloat(e.target.value)); saveUISettings(); });
+        timeSlider.addEventListener('input', (e) => { setTimeFont(parseFloat(e.target.value)); saveUISettings(); });
+        sloganSlider.addEventListener('input', (e) => { setSloganFont(parseFloat(e.target.value)); saveUISettings(); });
+        toggleExamName.addEventListener('click', () => { const active = toggleExamName.classList.contains('active'); if(active) { examNameContainer.style.display = 'none'; updateToggleUI(toggleExamName, false); } else { examNameContainer.style.display = ''; updateToggleUI(toggleExamName, true); } saveUISettings(); });
+        toggleTime.addEventListener('click', () => { const active = toggleTime.classList.contains('active'); if(active) { timeDiv.style.display = 'none'; updateToggleUI(toggleTime, false); } else { timeDiv.style.display = ''; updateToggleUI(toggleTime, true); } saveUISettings(); });
+        toggleSlogan.addEventListener('click', () => { const active = toggleSlogan.classList.contains('active'); if(active) { tipDiv.style.display = 'none'; updateToggleUI(toggleSlogan, false); } else { tipDiv.style.display = ''; updateToggleUI(toggleSlogan, true); } saveUISettings(); });
+
+        const rowRoom = document.getElementById('rowRoom');
+        const rowSubject = document.getElementById('rowSubject');
+        const rowTime = document.getElementById('rowTime');
+        const rowPaper = document.getElementById('rowPaper');
+        const rowCard = document.getElementById('rowCard');
+        const rowInvigilator = document.getElementById('rowInvigilator');
+        const subjListDiv = document.getElementById('subjectsList');
+        const toggleRoom = document.getElementById('toggleRoom');
+        const toggleSubject = document.getElementById('toggleSubject');
+        const toggleTimeRow = document.getElementById('toggleTimeRow');
+        const togglePaper = document.getElementById('togglePaper');
+        const toggleCard = document.getElementById('toggleCard');
+        const toggleInvigilator = document.getElementById('toggleInvigilator');
+        const toggleSubjectsList = document.getElementById('toggleSubjectsList');
+        const toggleMute = document.getElementById('toggleMute');
+        function bindRowToggle(toggle, row) { toggle.addEventListener('click', () => { const active = toggle.classList.contains('active'); if(active) { row.style.display = 'none'; updateToggleUI(toggle, false); } else { row.style.display = ''; updateToggleUI(toggle, true); } saveUISettings(); }); }
+        bindRowToggle(toggleRoom, rowRoom);
+        bindRowToggle(toggleSubject, rowSubject);
+        bindRowToggle(toggleTimeRow, rowTime);
+        bindRowToggle(togglePaper, rowPaper);
+        bindRowToggle(toggleCard, rowCard);
+        bindRowToggle(toggleInvigilator, rowInvigilator);
+        toggleSubjectsList.addEventListener('click', () => { const active = toggleSubjectsList.classList.contains('active'); if(active) { subjListDiv.style.display = 'none'; updateToggleUI(toggleSubjectsList, false); } else { if(examSubjects.length) subjListDiv.style.display = 'block'; updateToggleUI(toggleSubjectsList, true); } saveUISettings(); });
+        toggleMute.addEventListener('click', () => { const active = toggleMute.classList.contains('active'); if(active) { isMuted = true; updateToggleUI(toggleMute, false); } else { isMuted = false; updateToggleUI(toggleMute, true); } saveUISettings(); });
+
+        const resetLeft = document.getElementById('resetLeftDefaults');
+        const resetRight = document.getElementById('resetRightDefaults');
+        resetLeft.addEventListener('click', () => {
+            examNameSlider.value = '4.5'; setExamNameFont(4.5);
+            timeSlider.value = '24'; setTimeFont(24);
+            sloganSlider.value = '5'; setSloganFont(5);
+            if (!toggleExamName.classList.contains('active')) { examNameContainer.style.display = ''; updateToggleUI(toggleExamName, true); }
+            if (!toggleTime.classList.contains('active')) { timeDiv.style.display = ''; updateToggleUI(toggleTime, true); }
+            if (!toggleSlogan.classList.contains('active')) { tipDiv.style.display = ''; updateToggleUI(toggleSlogan, true); }
+            saveUISettings();
+        });
+        resetRight.addEventListener('click', () => {
+            if (!toggleRoom.classList.contains('active')) { rowRoom.style.display = ''; updateToggleUI(toggleRoom, true); }
+            if (!toggleSubject.classList.contains('active')) { rowSubject.style.display = ''; updateToggleUI(toggleSubject, true); }
+            if (!toggleTimeRow.classList.contains('active')) { rowTime.style.display = ''; updateToggleUI(toggleTimeRow, true); }
+            if (!togglePaper.classList.contains('active')) { rowPaper.style.display = ''; updateToggleUI(togglePaper, true); }
+            if (!toggleCard.classList.contains('active')) { rowCard.style.display = ''; updateToggleUI(toggleCard, true); }
+            if (!toggleInvigilator.classList.contains('active')) { rowInvigilator.style.display = ''; updateToggleUI(toggleInvigilator, true); }
+            if (!toggleSubjectsList.classList.contains('active')) { if(examSubjects.length) subjListDiv.style.display = 'block'; updateToggleUI(toggleSubjectsList, true); }
+            if (toggleMute.classList.contains('active')) { isMuted = false; updateToggleUI(toggleMute, true); }
+            saveUISettings();
+        });
+
+        function saveUISettings() {
+            const settings = {
+                examNameSize: examNameSlider.value, timeSize: timeSlider.value, sloganSize: sloganSlider.value,
+                examNameVisible: toggleExamName.classList.contains('active'), timeVisible: toggleTime.classList.contains('active'), sloganVisible: toggleSlogan.classList.contains('active'),
+                roomVisible: toggleRoom.classList.contains('active'), subjectVisible: toggleSubject.classList.contains('active'), timeRowVisible: toggleTimeRow.classList.contains('active'),
+                paperVisible: togglePaper.classList.contains('active'), cardVisible: toggleCard.classList.contains('active'), invigilatorVisible: toggleInvigilator.classList.contains('active'),
+                subjectsListVisible: toggleSubjectsList.classList.contains('active'), muted: toggleMute.classList.contains('active') ? false : true
+            };
+            localStorage.setItem('ui_settings', JSON.stringify(settings));
+        }
+        function loadUISettings() {
+            const saved = localStorage.getItem('ui_settings');
+            if(saved) {
+                const s = JSON.parse(saved);
+                examNameSlider.value = s.examNameSize; setExamNameFont(s.examNameSize);
+                timeSlider.value = s.timeSize; setTimeFont(s.timeSize);
+                sloganSlider.value = s.sloganSize; setSloganFont(s.sloganSize);
+                if(!s.examNameVisible) { examNameContainer.style.display = 'none'; updateToggleUI(toggleExamName, false); } else { examNameContainer.style.display = ''; updateToggleUI(toggleExamName, true); }
+                if(!s.timeVisible) { timeDiv.style.display = 'none'; updateToggleUI(toggleTime, false); } else { timeDiv.style.display = ''; updateToggleUI(toggleTime, true); }
+                if(!s.sloganVisible) { tipDiv.style.display = 'none'; updateToggleUI(toggleSlogan, false); } else { tipDiv.style.display = ''; updateToggleUI(toggleSlogan, true); }
+                if(!s.roomVisible) { rowRoom.style.display = 'none'; updateToggleUI(toggleRoom, false); } else { rowRoom.style.display = ''; updateToggleUI(toggleRoom, true); }
+                if(!s.subjectVisible) { rowSubject.style.display = 'none'; updateToggleUI(toggleSubject, false); } else { rowSubject.style.display = ''; updateToggleUI(toggleSubject, true); }
+                if(!s.timeRowVisible) { rowTime.style.display = 'none'; updateToggleUI(toggleTimeRow, false); } else { rowTime.style.display = ''; updateToggleUI(toggleTimeRow, true); }
+                if(!s.paperVisible) { rowPaper.style.display = 'none'; updateToggleUI(togglePaper, false); } else { rowPaper.style.display = ''; updateToggleUI(togglePaper, true); }
+                if(!s.cardVisible) { rowCard.style.display = 'none'; updateToggleUI(toggleCard, false); } else { rowCard.style.display = ''; updateToggleUI(toggleCard, true); }
+                if(!s.invigilatorVisible) { rowInvigilator.style.display = 'none'; updateToggleUI(toggleInvigilator, false); } else { rowInvigilator.style.display = ''; updateToggleUI(toggleInvigilator, true); }
+                if(!s.subjectsListVisible) { subjListDiv.style.display = 'none'; updateToggleUI(toggleSubjectsList, false); } else { if(examSubjects.length) subjListDiv.style.display = 'block'; updateToggleUI(toggleSubjectsList, true); }
+                if(s.muted === true) { isMuted = true; updateToggleUI(toggleMute, false); } else { isMuted = false; updateToggleUI(toggleMute, true); }
+            } else {
+                isMuted = false;
+                updateToggleUI(toggleMute, true);
+            }
+        }
+
+        // 监听文件上传变化，修正显示文本
+        excelUpload.addEventListener('change', function() {
+            if (this.files && this.files[0]) {
+                fileCustomName.textContent = this.files[0].name;
+            } else {
+                fileCustomName.textContent = '未选择任何文件';
+            }
+        });
+
+        function init() {
+            loadFromLocal();
+            bindEvents();
+            fullscreenBtn.addEventListener('click', onFullToggle);
+            loadExcelBtn.addEventListener('click', () => { let file = excelUpload.files[0]; if(file) loadExcel(file); else alert("请选择Excel文件"); });
+            clearCacheBtn.addEventListener('click', () => { if(confirm("清除缓存？")) clearCache(); });
+            syncCloudBtn.addEventListener('click', syncFromCloud);
+            setInterval(() => { updateClock(); monitorTimeAndSounds(); }, 200);
+            updateClock();
+            lockInputs(false);
+            loadUISettings();
+        }
+        init();
+    </script>
+</body>
+</html>
